@@ -1,0 +1,6 @@
+*.xpi
+__pycache__/
+*.eml
+*.log
+.env
+*.bak

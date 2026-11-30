@@ -1,0 +1,13 @@
+# Privacy policy / Политика конфиденциальности
+
+## English
+
+Automatic EML Saver processes Thunderbird messages locally to export raw EML files and optionally attachments. It reads message content and metadata, account/folder identifiers, and current read/starred status. It stores settings (including the selected archive path), hashes, export receipts (including local paths, message and account identifiers, timestamps and file sizes), and the last retention-check summary in Thunderbird's extension-local storage. The exported EML files and separate attachments are stored in the user's selected directory. The system locale is read only to select the interface language. The extension has no telemetry, analytics, external upload endpoints, or remote code in the shipped source. Thunderbird itself may synchronize mail and Trash moves to the user's configured mail server.
+
+Automatic deletion is opt-in and moves verified messages to the same account's Trash. The privileged Experiment API is used for local file selection/writes, file verification and locale detection. The extension does not intentionally transmit archive data to third parties. Be aware that choosing a cloud-synchronized or network directory may cause other software to copy those files. Users may clear the extension's export history from settings; exported files must be managed separately. The user's profile data is not included in the distributable XPI.
+
+## Русский
+
+Automatic EML Saver обрабатывает сообщения Thunderbird локально для экспорта исходных EML и, при необходимости, отдельных вложений. Дополнение читает содержимое и метаданные сообщений, идентификаторы аккаунтов и папок, статус прочитанности и звёздочки. Локальное хранилище дополнения содержит настройки (в том числе путь к архиву), хэши, подтверждения экспорта (пути, идентификаторы писем и аккаунтов, даты, размеры файлов) и итог последней проверки. Экспортированные EML и вложения записываются в выбранный пользователем каталог. Системная локаль читается для выбора языка интерфейса. В поставляемых исходниках нет телеметрии, аналитики, внешних адресов выгрузки или удалённого исполняемого кода. Сам Thunderbird может синхронизировать почту и перемещения в корзину с настроенным почтовым сервером.
+
+Автоудаление включается пользователем и перемещает проверенные письма в корзину того же аккаунта. Привилегированный Experiment API используется для выбора папки, записи и проверки локальных файлов, определения локали. Дополнение намеренно не передаёт архивные данные третьим сторонам. При выборе сетевого или облачно синхронизируемого каталога файлы могут копироваться другими программами. Историю экспорта можно очистить в настройках; сами файлы управляются отдельно. Данные профиля не входят в распространяемый XPI.
