@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Automatic EML Saver",
+  "description": "__MSG_description__",
+  "version": "1.0.0",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "thunderbird-auto-eml-saver@example.local",
+      "strict_min_version": "157.0"
+    }
+  },
+  "permissions": [
+    "accountsRead",
+    "messagesRead",
+    "downloads",
+    "storage",
+    "alarms",
+    "messagesMove",
+    "compose"
+  ],
+  "background": {
+    "scripts": [
+      "diagnostics.js",
+      "background.js"
+    ]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true,
+    "browser_style": true
+  },
+  "action": {
+    "default_title": "__MSG_actionTitle__"
+  },
+  "experiment_apis": {
+    "archiveFiles": {
+      "schema": "archive-schema.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "paths": [
+          [
+            "archiveFiles"
+          ]
+        ],
+        "script": "archive-api.js"
+      }
+    }
+  },
+  "default_locale": "en"
+}

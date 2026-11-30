@@ -1,0 +1,2 @@
+7d1e34d690c96d6a944972409d1b266fd06c1ae42ddeae8f13bcb572edd39e21  Automatic-EML-Saver-1.0.0.xpi
+69237ac11221a5430a13f1d4ff6cdd9696ae10923d767c1643cba1f70a863b50  Update-Automatic-EML-Saver-1.0.0.ps1

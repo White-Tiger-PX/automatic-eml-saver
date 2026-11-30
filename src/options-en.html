@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Automatic EML Saver — settings</title>
+<link href="options.css" rel="stylesheet"/>
+</head>
+<body>
+<main class="page">
+<h1>Automatic EML Saver</h1>
+<p class="lead">Version <span id="addonVersion"></span> · Thunderbird 157+. Saves messages as EML files with attachments.</p>
+<section class="card"><label for="language"><strong>Language / Язык интерфейса</strong></label><select class="text" id="language"><option value="auto">Automatic (system language)</option><option value="en">English</option><option value="ru">Русский</option></select></section><section class="card guide">
+<h2>Quick start</h2>
+<ol><li>Under Destination folder, choose your own archive folder or Thunderbird's standard download folder.</li><li>Choose which messages to save and configure the folder structure below.</li><li>For existing messages, click Save all current messages.</li><li>If you want to clean up mail, configure separate automatic deletion rules and run a preview before enabling deletion.</li></ol>
+<p>Settings are saved automatically. Changes to enabled cleanup rules may move eligible messages to Trash.</p>
+</section>
+<section class="card">
+<h2>Automatic saving</h2>
+<label class="check">
+<input id="autoSaveNew" type="checkbox"/>
+<span>
+<strong>Automatically save newly received messages</strong>
+<small>Works across folders, not only Inbox.</small>
+</span>
+</label>
+<label class="check">
+<input id="autoSaveSent" type="checkbox"/>
+<span>
+<strong>Automatically save newly sent messages</strong>
+<small>Saves messages actually sent from Thunderbird.</small>
+</span>
+</label>
+</section>
+<section class="card">
+<h2>Destination folder</h2>
+<label for="destinationMode"><strong>Where to save messages and attachments</strong></label>
+<select class="text" id="destinationMode"><option value="standard">Thunderbird's standard download folder</option><option value="custom">Custom archive folder (any drive)</option></select>
+<div hidden="" id="customFolderPanel">
+<label for="customArchiveFolder"><strong>Custom archive folder</strong></label>
+<input class="text" id="customArchiveFolder" placeholder="No folder selected" readonly="" type="text"/>
+<button id="chooseArchiveFolder" type="button">Choose folder…</button>
+<small>Opens the system folder picker. Does not change global download preferences.</small>
+</div>
+<div class="example-box">
+<strong>Thunderbird's standard download folder</strong>
+<div class="folder-path" id="standardFolderPath">Detecting…</div>
+<button class="secondary" id="chooseStandardFolder" type="button">Change standard folder…</button>
+<small>This changes the global Thunderbird download folder, including other downloads.</small>
+</div>
+<label for="destinationSubdir"><strong>Additional subfolder (optional)</strong></label>
+<input class="text" id="destinationSubdir" placeholder="Mail/Archive" type="text"/>
+<small>Leave empty to save directly to the chosen folder. Changing the path does not move existing files or reset export history.</small>
+<div class="status" id="folderStatus" role="status"></div>
+</section>
+<section class="card">
+<h2>Folder organization</h2>
+<p>These two options are independent. Both can be enabled at once.</p>
+<label class="check">
+<input id="groupByAccount" type="checkbox"/>
+<span>
+<strong>Separate subfolder for each mail account</strong>
+<small>Uses the email identity of the Thunderbird account that owns the message folder.</small>
+</span>
+</label>
+<label class="check">
+<input id="groupBySender" type="checkbox"/>
+<span>
+<strong>Separate subfolder for each sender</strong>
+<small>Uses the email address from the From header.</small>
+</span>
+</label>
+<div class="example-box">
+<div><code>Account ✓ + Sender ✗</code> → <code>Email\me@example.com\message.eml</code></div>
+<div><code>Account ✗ + Sender ✓</code> → <code>Email\sender@example.com\message.eml</code></div>
+<div><code>Account ✓ + Sender ✓</code> → <code>Email\me@example.com\sender@example.com\message.eml</code></div>
+<div><code>Both ✗</code> → <code>Email\message.eml</code></div>
+</div>
+</section>
+<section class="card">
+<h2>File name</h2>
+<label for="filenameFormat"><strong>File name template:</strong></label>
+<input class="text" id="filenameFormat" type="text"/>
+<small>The <code>.eml</code> extension is added automatically.</small>
+<label for="customDateFormat"><strong>Date format:</strong></label>
+<input class="text" id="customDateFormat" type="text"/>
+<h3>Available variables</h3>
+<table>
+<thead><tr><th>Variable</th><th>Meaning</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><code>${date}</code></td><td>Formatted date (save event time for new mail; message date during bulk export).</td><td id="exampleDate"><code></code></td></tr>
+<tr><td><code>${date_custom}</code></td><td>Alias for the same date.</td><td id="exampleDateCustom"><code></code></td></tr>
+<tr><td><code>${sender}</code></td><td>Sender name or display text.</td><td><code>Alex Example</code></td></tr>
+<tr><td><code>${sender_email}</code></td><td>Sender email address.</td><td><code>ivan@example.com</code></td></tr>
+<tr><td><code>${recipient}</code></td><td>First recipient in To.</td><td><code>me@example.com</code></td></tr>
+<tr><td><code>${recipient_email}</code></td><td>First recipient's email address.</td><td><code>me@example.com</code></td></tr>
+<tr><td><code>${subject}</code></td><td>Message subject.</td><td><code>Order #123</code></td></tr>
+<tr><td><code>${account}</code></td><td>Email of the associated Thunderbird account.</td><td><code>me@example.com</code></td></tr>
+<tr><td><code>${folder}</code></td><td>Name of the Thunderbird folder containing the message.</td><td><code>Inbox</code></td></tr>
+<tr><td><code>${message_id}</code></td><td>Message-ID header without &lt; &gt;.</td><td><code>abc@example</code></td></tr>
+</tbody>
+</table>
+<h3>Date format</h3>
+<div class="code-grid">
+<div><code>%Y</code> year → 2026</div>
+<div><code>%y</code> two-digit year → 26</div>
+<div><code>%m</code> month → 10</div>
+<div><code>%d</code> day → 04</div>
+<div><code>%H</code> hours → 07</div>
+<div><code>%M</code> minutes → 15</div>
+<div><code>%S</code> seconds → 23</div>
+<div><code>%n</code> month without leading zero → 10</div>
+<div><code>%j</code> day of year → 277</div>
+<div><code>%a</code> weekday → Sun</div>
+<div><code>%A</code> weekday → Sunday</div>
+<div><code>%I</code> 12-hour clock → 07</div>
+<div><code>%p</code> AM/PM → AM</div>
+<div><code>%U</code> week number (Sunday) → 39</div>
+<div><code>%W</code> week number (Monday) → 40</div>
+<div><code>%V</code> ISO week → 40</div>
+<div><code>%%</code> percent sign → %</div>
+</div>
+<div class="example-box">
+<strong>File name preview:</strong><br/>
+<span>Template: <code id="liveFilenameFormat"></code></span><br/>
+<span>Result: <code id="liveFilenameResult"></code></span>
+</div>
+</section>
+<section class="card">
+<h2>Attachments</h2>
+<label class="check">
+<input id="saveAttachments" type="checkbox"/>
+<span>
+<strong>Save attachments as separate files</strong>
+<small>The complete EML still contains the embedded attachments.</small>
+</span>
+</label>
+<label for="attachmentPlacement"><strong>Where to put the attachment folder:</strong></label>
+<select class="text" id="attachmentPlacement">
+<option value="near">Next to messages (inside each account folder)</option>
+<option value="separate">Separate from messages (shared attachment folder)</option>
+</select>
+<small>Next to messages: <code>Email\account\Attachments</code>. Separate: <code>Email\Attachments\account</code>. Each account gets its own subfolder if account grouping is enabled.</small>
+<label for="attachmentsSubdir"><strong>Subfolder for separate attachments:</strong></label>
+<input class="text" id="attachmentsSubdir" placeholder="Attachments" type="text"/>
+<small>Choose its position above. Changes affect future exports; existing files are not moved. Attachments <strong>without a file extension are NOT exported separately</strong>.</small>
+<div class="example-box">
+<strong>Example path for the selected settings:</strong><br/>
+<code id="liveAttachmentPath">[Download folder]/me@example.com/Attachments/document.pdf</code>
+<small>The preview uses the selected folder. Example addresses and file names are fictional.</small>
+</div>
+</section>
+<section class="card" id="retention">
+<h2>Automatic deletion of saved messages</h2>
+<p>Moves messages to Trash in the same account after confirmed EML export. Disabled by default.</p>
+<label class="check"><input id="deleteEnabled" type="checkbox"/><span><strong>Enable automatic deletion</strong><small>Checks run only while Thunderbird is open. Incoming mail requests a check; automatic checks are limited to once per minute.</small></span></label>
+<div class="rules">
+<div class="rule"><label class="check"><input id="deleteReadEnabled" type="checkbox"/><strong>Read messages</strong></label><div class="interval"><label for="deleteReadValue">After</label><input aria-label="Amount" class="text" id="deleteReadValue" max="100000" min="1" step="1" type="number"/><select aria-label="Time unit" class="text" id="deleteReadUnit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option><option value="weeks">weeks</option><option value="months">months (30 days each)</option><option value="years">years (365 days each)</option></select></div><small>If this rule is off, messages with this status will not be deleted.</small></div>
+<div class="rule"><label class="check"><input id="deleteUnreadEnabled" type="checkbox"/><strong>Unread messages</strong></label><div class="interval"><label for="deleteUnreadValue">After</label><input aria-label="Amount" class="text" id="deleteUnreadValue" max="100000" min="1" step="1" type="number"/><select aria-label="Time unit" class="text" id="deleteUnreadUnit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option><option value="weeks">weeks</option><option value="months">months (30 days each)</option><option value="years">years (365 days each)</option></select></div><small>If this rule is off, messages with this status will not be deleted.</small></div>
+</div>
+<label for="deleteAgeBasis"><strong>Count from:</strong></label>
+<select class="text" id="deleteAgeBasis"><option value="saved">Successful EML export (recommended)</option><option value="message">Message date (old messages may be moved immediately)</option></select><div class="example-box"><label for="deleteCheckMode"><strong>Automatic check frequency</strong></label><select class="text" id="deleteCheckMode"><option value="adaptive">Adaptive (shortest enabled retention period)</option><option value="manual">Manual</option></select><div id="manualInterval"><label for="deleteCheckMinutes">Interval in minutes (1–60):</label><input class="text" id="deleteCheckMinutes" max="60" min="1" step="1" type="number" value="5"/></div><small id="effectiveInterval"></small><small>New mail may trigger an earlier check. Settings apply automatically; preview does not move anything.</small></div>
+<label class="check"><input id="deleteProtectFlagged" type="checkbox"/><span><strong>Protect starred messages</strong><small>Drafts, templates, outbox and Trash (including subfolders) are always excluded.</small></span></label>
+<div class="example-box"><strong>How it works</strong><p>For example, read messages after 5 minutes, unread after 30 days. Each check uses the current read status. Reading a message does not restart its retention period.</p><p>The extension checks the completed export record, file size and SHA-256 on disk, and whether the archived content matches the original. Local Thunderbird status headers may differ. If the copy cannot be verified, the message has changed or moved, or Trash is unavailable, the message stays in place. Trash cleanup depends on mail settings.</p><p>Older development builds recorded only hashes. To prepare older messages, use the button below; this may create extra EML files. Disable automatic deletion before preparing.</p></div>
+<div class="actions"><button class="secondary" id="previewDelete" type="button">Preview without deleting</button><button class="secondary" id="prepareDelete" type="button">Prepare previously saved messages</button></div>
+<div class="status" id="deleteStatus" role="status">Automatic deletion: loading settings…</div>
+</section>
+<section class="card">
+<h2>Bulk export</h2>
+<p>Processes <strong>all accounts and ordinary nested folders</strong>, regardless of automatic saving settings.</p>
+<button id="saveAll" type="button">Save all current messages</button>
+<button class="secondary" id="clearState" type="button">Clear export history</button>
+<small>Clearing history does not remove files or messages, but resets deletion receipts and may lead to repeated exports.</small>
+<div class="status" id="status">Ready.</div>
+</section>
+<script src="language.js"></script><script src="options-en.js"></script>
+</main>
+</body>
+</html>

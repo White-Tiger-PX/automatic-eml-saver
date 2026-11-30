@@ -1,0 +1,109 @@
+[
+  {
+    "namespace": "archiveFiles",
+    "functions": [
+      {
+        "name": "getDownloadFolder",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "chooseFolder",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "initial",
+            "type": "string"
+          },
+          {
+            "name": "standard",
+            "type": "boolean"
+          },
+          {
+            "name": "language",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "name": "writeFile",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "root",
+            "type": "string"
+          },
+          {
+            "name": "relative",
+            "type": "string"
+          },
+          {
+            "name": "base64",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "verifyFile",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "path",
+            "type": "string"
+          },
+          {
+            "name": "size",
+            "type": "number"
+          },
+          {
+            "name": "hash",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "matchesArchivedMessage",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          { "name": "path", "type": "string" },
+          { "name": "size", "type": "integer" },
+          { "name": "expectedHash", "type": "string" },
+          { "name": "base64", "type": "string" }
+        ]
+      },
+      {
+        "name": "getSystemLocale",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "getDiagnosticRequest",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "writeDiagnosticReport",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string"
+          },
+          {
+            "name": "json",
+            "type": "string"
+          }
+        ]
+      }
+    ]
+  }
+]

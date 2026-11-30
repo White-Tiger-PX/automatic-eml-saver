@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Автоматическое сохранение писем Thunderbird в исходном формате EML."
+  },
+  "actionTitle": {
+    "message": "Automatic EML Saver — настройки"
+  }
+}
