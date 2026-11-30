@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Automatic EML Saver — настройки</title>
+<link href="options.css" rel="stylesheet"/>
+</head>
+<body>
+<main class="page">
+<h1>Automatic EML Saver</h1>
+<p class="lead">Версия <span id="addonVersion"></span> · Thunderbird 157+. Сохраняет письма в формате EML вместе с вложениями.</p>
+<section class="card"><label for="language"><strong>Язык интерфейса / Language</strong></label><select class="text" id="language"><option value="auto">Автоматически (язык системы)</option><option value="en">English</option><option value="ru">Русский</option></select></section><section class="card guide">
+<h2>Быстрый старт</h2>
+<ol><li>В разделе «Папка назначения» выберите собственную папку архива или стандартную папку загрузок Thunderbird.</li><li>Ниже выберите, какие письма сохранять, и настройте структуру папок.</li><li>Для уже существующих писем нажмите «Сохранить все текущие письма».</li><li>Если нужна очистка почты, настройте отдельные правила автоудаления и сначала выполните проверку без удаления.</li></ol>
+<p>Все настройки сохраняются автоматически. Изменение включённых правил может переместить письма с истёкшим сроком в корзину.</p>
+</section>
+<section class="card">
+<h2>Автоматическое сохранение</h2>
+<label class="check">
+<input id="autoSaveNew" type="checkbox"/>
+<span>
+<strong>Сохранять новые полученные письма автоматически</strong>
+<small>Работает со всеми папками, не только со «Входящими».</small>
+</span>
+</label>
+<label class="check">
+<input id="autoSaveSent" type="checkbox"/>
+<span>
+<strong>Сохранять новые отправленные письма автоматически</strong>
+<small>Сохраняются сообщения, реально отправленные из Thunderbird.</small>
+</span>
+</label>
+</section>
+<section class="card">
+<h2>Папка назначения</h2>
+<label for="destinationMode"><strong>Куда сохранять письма и вложения</strong></label>
+<select class="text" id="destinationMode"><option value="standard">Стандартная папка загрузок Thunderbird</option><option value="custom">Своя папка архива (любой диск)</option></select>
+<div hidden="" id="customFolderPanel">
+<label for="customArchiveFolder"><strong>Собственная папка архива</strong></label>
+<input class="text" id="customArchiveFolder" placeholder="Папка не выбрана" readonly="" type="text"/>
+<button id="chooseArchiveFolder" type="button">Выбрать папку…</button>
+<small>Откроется системный диалог выбора папки. Общие настройки загрузок не изменяются.</small>
+</div>
+<div class="example-box">
+<strong>Стандартная папка загрузок Thunderbird</strong>
+<div class="folder-path" id="standardFolderPath">Определяется…</div>
+<button class="secondary" id="chooseStandardFolder" type="button">Изменить стандартную папку…</button>
+<small>Эта кнопка меняет общую папку загрузок Thunderbird, в том числе для других загрузок.</small>
+</div>
+<label for="destinationSubdir"><strong>Дополнительная подпапка (необязательно)</strong></label>
+<input class="text" id="destinationSubdir" placeholder="Mail/Archive" type="text"/>
+<small>Оставьте пустым, чтобы сохранять прямо в выбранную папку. Изменение пути не переносит существующие файлы и не сбрасывает историю сохранения.</small>
+<div class="status" id="folderStatus" role="status"></div>
+</section>
+<section class="card">
+<h2>Раскладка по папкам</h2>
+<p>Эти две галочки независимы. Можно включить обе одновременно.</p>
+<label class="check">
+<input id="groupByAccount" type="checkbox"/>
+<span>
+<strong>Отдельная подпапка для каждой привязанной почты</strong>
+<small>Берётся email identity аккаунта Thunderbird, которому принадлежит папка сообщения.</small>
+</span>
+</label>
+<label class="check">
+<input id="groupBySender" type="checkbox"/>
+<span>
+<strong>Отдельная подпапка для каждого отправителя</strong>
+<small>Используется email из поля From.</small>
+</span>
+</label>
+<div class="example-box">
+<div><code>Аккаунт ✓ + Отправитель ✗</code> → <code>Email\me@example.com\письмо.eml</code></div>
+<div><code>Аккаунт ✗ + Отправитель ✓</code> → <code>Email\sender@example.com\письмо.eml</code></div>
+<div><code>Аккаунт ✓ + Отправитель ✓</code> → <code>Email\me@example.com\sender@example.com\письмо.eml</code></div>
+<div><code>Оба ✗</code> → <code>Email\письмо.eml</code></div>
+</div>
+</section>
+<section class="card">
+<h2>Имя файла</h2>
+<label for="filenameFormat"><strong>Формат имени:</strong></label>
+<input class="text" id="filenameFormat" type="text"/>
+<small>Расширение <code>.eml</code> добавляется автоматически.</small>
+<label for="customDateFormat"><strong>Формат даты:</strong></label>
+<input class="text" id="customDateFormat" type="text"/>
+<h3>Доступные переменные</h3>
+<table>
+<thead><tr><th>Переменная</th><th>Что означает</th><th>Пример</th></tr></thead>
+<tbody>
+<tr><td><code>${date}</code></td><td>Дата по заданному формату (для новых писем — время события сохранения, при массовом экспорте — дата письма).</td><td id="exampleDate"><code></code></td></tr>
+<tr><td><code>${date_custom}</code></td><td>То же самое; удобный алиас.</td><td id="exampleDateCustom"><code></code></td></tr>
+<tr><td><code>${sender}</code></td><td>Имя/отображаемая часть отправителя.</td><td><code>Alex Example</code></td></tr>
+<tr><td><code>${sender_email}</code></td><td>Email отправителя.</td><td><code>ivan@example.com</code></td></tr>
+<tr><td><code>${recipient}</code></td><td>Первый получатель из To.</td><td><code>me@example.com</code></td></tr>
+<tr><td><code>${recipient_email}</code></td><td>Email первого получателя.</td><td><code>me@example.com</code></td></tr>
+<tr><td><code>${subject}</code></td><td>Тема письма.</td><td><code>Заказ №123</code></td></tr>
+<tr><td><code>${account}</code></td><td>Email привязанного аккаунта Thunderbird.</td><td><code>me@example.com</code></td></tr>
+<tr><td><code>${folder}</code></td><td>Название папки Thunderbird, где находится письмо.</td><td><code>Входящие</code></td></tr>
+<tr><td><code>${message_id}</code></td><td>Заголовок Message-ID без &lt; &gt;.</td><td><code>abc@example</code></td></tr>
+</tbody>
+</table>
+<h3>Формат даты</h3>
+<div class="code-grid">
+<div><code>%Y</code> год → 2026</div>
+<div><code>%y</code> год 2 цифры → 26</div>
+<div><code>%m</code> месяц → 10</div>
+<div><code>%d</code> день → 04</div>
+<div><code>%H</code> часы → 06</div>
+<div><code>%M</code> минуты → 51</div>
+<div><code>%S</code> секунды → 23</div>
+<div><code>%n</code> месяц без нуля → 10</div>
+<div><code>%j</code> день года → 277</div>
+<div><code>%a</code> день недели → Sun</div>
+<div><code>%A</code> день недели → Sunday</div>
+<div><code>%I</code> часы 12-часового формата → 07</div>
+<div><code>%p</code> AM/PM → AM</div>
+<div><code>%U</code> номер недели (воскресенье) → 39</div>
+<div><code>%W</code> номер недели (понедельник) → 40</div>
+<div><code>%V</code> ISO-неделя → 40</div>
+<div><code>%%</code> знак % → %</div>
+</div>
+<div class="example-box">
+<strong>Пример имени файла по выбранным настройкам:</strong><br/>
+<span>Формат: <code id="liveFilenameFormat"></code></span><br/>
+<span>Результат: <code id="liveFilenameResult"></code></span>
+</div>
+</section>
+<section class="card">
+<h2>Вложения</h2>
+<label class="check">
+<input id="saveAttachments" type="checkbox"/>
+<span>
+<strong>Сохранять вложения отдельными файлами</strong>
+<small>Само письмо всё равно сохраняется полноценным EML со встроенными вложениями.</small>
+</span>
+</label>
+<label for="attachmentPlacement"><strong>Где хранить папку с вложениями:</strong></label>
+<select class="text" id="attachmentPlacement">
+<option value="near">Рядом с письмами (в папке каждой почты)</option>
+<option value="separate">Отдельно от писем (общая папка «Вложения»)</option>
+</select>
+<small>Рядом: <code>Email\почта\Вложения</code>. Отдельно: <code>Email\Вложения\почта</code>. Для каждой почты сохраняется собственная подпапка, если включена группировка по аккаунту.</small>
+<label for="attachmentsSubdir"><strong>Подпапка для отдельных вложений:</strong></label>
+<input class="text" id="attachmentsSubdir" placeholder="Attachments" type="text"/>
+<small>Положение этой папки выбирается выше. Изменение применяется к следующим сохранениям — старые файлы не перемещаются. Вложения <strong>без расширения НЕ сохраняются</strong>.</small>
+<div class="example-box">
+<strong>Пример пути для выбранных настроек:</strong><br/>
+<code id="liveAttachmentPath">[Папка загрузок]/me@example.com/Attachments/document.pdf</code>
+<small>Предпросмотр использует выбранную папку. Адреса и имена файлов в примерах вымышлены.</small>
+</div>
+</section>
+<section class="card" id="retention">
+<h2>Автоудаление сохранённых писем</h2>
+<p>Перемещает письма в корзину того же аккаунта после подтверждённого сохранения EML. По умолчанию выключено.</p>
+<label class="check"><input id="deleteEnabled" type="checkbox"/><span><strong>Включить автоудаление</strong><small>Проверки выполняются только при запущенном Thunderbird. Новые письма инициируют проверку; автоматические проверки не чаще раза в минуту.</small></span></label>
+<div class="rules">
+<div class="rule"><label class="check"><input id="deleteReadEnabled" type="checkbox"/><strong>Прочитанные письма</strong></label><div class="interval"><label for="deleteReadValue">Через</label><input aria-label="Количество" class="text" id="deleteReadValue" max="100000" min="1" step="1" type="number"/><select aria-label="Единица времени" class="text" id="deleteReadUnit"><option value="minutes">минут</option><option value="hours">часов</option><option value="days">дней</option><option value="weeks">недель</option><option value="months">месяцев (по 30 дней)</option><option value="years">лет (по 365 дней)</option></select></div><small>Если правило выключено, письма с таким статусом не удаляются.</small></div>
+<div class="rule"><label class="check"><input id="deleteUnreadEnabled" type="checkbox"/><strong>Непрочитанные письма</strong></label><div class="interval"><label for="deleteUnreadValue">Через</label><input aria-label="Количество" class="text" id="deleteUnreadValue" max="100000" min="1" step="1" type="number"/><select aria-label="Единица времени" class="text" id="deleteUnreadUnit"><option value="minutes">минут</option><option value="hours">часов</option><option value="days">дней</option><option value="weeks">недель</option><option value="months">месяцев (по 30 дней)</option><option value="years">лет (по 365 дней)</option></select></div><small>Если правило выключено, письма с таким статусом не удаляются.</small></div>
+</div>
+<label for="deleteAgeBasis"><strong>От какой даты считать срок:</strong></label>
+<select class="text" id="deleteAgeBasis"><option value="saved">От успешного сохранения EML (рекомендуется)</option><option value="message">От даты самого письма (старые письма могут сразу попасть в корзину)</option></select><div class="example-box"><label for="deleteCheckMode"><strong>Частота автоматической проверки</strong></label><select class="text" id="deleteCheckMode"><option value="adaptive">Адаптивно (по самому короткому включённому сроку)</option><option value="manual">Вручную</option></select><div id="manualInterval"><label for="deleteCheckMinutes">Интервал в минутах (1–60):</label><input class="text" id="deleteCheckMinutes" max="60" min="1" step="1" type="number" value="5"/></div><small id="effectiveInterval"></small><small>Проверка новых писем может выполняться раньше планового срока. Изменения применяются автоматически; предварительная проверка ничего не перемещает.</small></div>
+<label class="check"><input id="deleteProtectFlagged" type="checkbox"/><span><strong>Не удалять письма со звёздочкой</strong><small>Черновики, шаблоны, исходящие и корзина (включая подпапки) всегда исключены.</small></span></label>
+<div class="example-box"><strong>Как это работает</strong><p>Например, прочитанные — через 5 минут, непрочитанные — через 30 дней. При каждой проверке используется текущий статус письма, а не статус в момент сохранения. Срок не начинается заново при прочтении.</p><p>Проверяется запись о завершённом сохранении, размер и SHA-256 файла EML непосредственно на диске, а также совпадение содержимого с исходным письмом. Служебные заголовки Thunderbird могут отличаться. Если копия не подтверждена, письмо изменилось, было перемещено в другую папку или корзина недоступна, оно остаётся на месте. Очистка корзины зависит от настроек почты.</p><p>Ранние тестовые версии хранили только хэши. Для старых писем используйте кнопку подготовки ниже: она может создать дополнительные EML-файлы. Рекомендуется делать это при выключенном автоудалении.</p></div>
+<div class="actions"><button class="secondary" id="previewDelete" type="button">Проверить без удаления</button><button class="secondary" id="prepareDelete" type="button">Подготовить ранее сохранённые письма</button></div>
+<div class="status" id="deleteStatus" role="status">Автоудаление: загрузка настроек…</div>
+</section>
+<section class="card">
+<h2>Массовое сохранение</h2>
+<p>Обходит <strong>все аккаунты и все обычные вложенные папки</strong>, независимо от того, включено ли автоматическое сохранение.</p>
+<button id="saveAll" type="button">Сохранить все текущие письма</button>
+<button class="secondary" id="clearState" type="button">Очистить историю сохранения</button>
+<small>Очистка истории не удаляет файлы или письма, но сбрасывает подтверждения для автоудаления и может привести к повторному экспорту.</small>
+<div class="status" id="status">Готово.</div>
+</section>
+<script src="language.js"></script><script src="options-ru.js"></script>
+</main>
+</body>
+</html>
