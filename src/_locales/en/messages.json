@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Automatically archive Thunderbird messages as original EML files."
+  },
+  "actionTitle": {
+    "message": "Automatic EML Saver — settings"
+  }
+}
