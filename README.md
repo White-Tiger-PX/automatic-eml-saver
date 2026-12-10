@@ -24,9 +24,15 @@ Automatic EML Saver exports email to ordinary `.eml` files, including the origin
 | Retention | Independent read/unread rules and verified EML copies before moving to Trash. |
 | Languages | English and Russian; automatic system-language detection and manual override. |
 
+## What's new in 1.0.1
+
+- Read-message retention now starts when the message is observed as read, not when it was archived. Marking it unread resets that clock.
+- Sent mail and conversations containing both incoming and outgoing mail are protected by default. The two protections have separate opt-outs.
+- Thread verification follows message references in both directions, including from a sent reply back to the original incoming message. If verification is unavailable, the extension leaves the message in place and shows the reason in the retention summary.
+
 ## Installation
 
-1. Download `Automatic-EML-Saver-1.0.0.xpi` from [Releases](https://github.com/White-Tiger-PX/automatic-eml-saver/releases/latest).
+1. Download `Automatic-EML-Saver-1.0.1.xpi` from [Releases](https://github.com/White-Tiger-PX/automatic-eml-saver/releases/latest).
 2. In Thunderbird open **Tools → Add-ons and Themes** (or the main menu → Add-ons and Themes).
 3. Click the gear icon, choose **Install Add-on From File**, and select the XPI.
 4. Review the permission prompt. This build uses a privileged Experiment API, so Thunderbird can request full access to Thunderbird and the computer. Install only if you trust the source.
@@ -36,7 +42,7 @@ The manifest declares Thunderbird 157.0 as its minimum version. Other operating 
 
 ## Configuration
 
-Settings are saved automatically. The illustrations below are rendered from the current settings page with fictional demonstration data; the appearance inside Thunderbird may differ slightly.
+Settings are saved automatically. The settings screenshots below are from Automatic EML Saver running in an isolated Thunderbird 161 profile with no mail accounts and example paths.
 
 ### 1. Language
 
@@ -59,7 +65,7 @@ An optional relative subfolder (for example `Mail/Archive`) can be added in eith
 
 ### 4. Folder organization and file naming
 
-![Folder organization and file name settings](docs/images/organization-en.png)
+![Folder organization settings](docs/images/organization-en.png)
 
 Assuming the archive root is `Email`, the following combinations are possible:
 
@@ -104,9 +110,9 @@ The EML archive contains the original MIME message, including embedded attachmen
 
 Retention is optional. When enabled, matching messages are moved to the real Trash folder of the same account, not directly permanently deleted by the extension. IMAP moves may synchronize to the server; server or Thunderbird settings may subsequently empty Trash.
 
-**Read and unread rules:** each can be turned on or off independently. Set a positive integer in minutes, hours, days, weeks, months (30 days each), or years (365 days each). The current read status is checked, not the status at export. Reading a message does not restart its retention clock.
+**Read and unread rules:** each can be turned on or off independently. Set a positive integer in minutes, hours, days, weeks, months (30 days each), or years (365 days each). The current read status is checked, not the status at export. For read messages, the timer starts at the observed read event, or at the first cleanup check that sees the message as read if that event was not recorded. Marking it unread resets this clock.
 
-**Date basis:** count from successful EML export (recommended) or from the original message date. Old messages may already meet the age threshold with the latter mode.
+**Date basis for unread messages:** count from successful EML export (recommended) or from the original message date. Old messages may already meet the age threshold with the latter mode.
 
 **Check frequency:**
 
@@ -146,7 +152,7 @@ No package manager, external libraries or network access are required. With Pyth
 python build.py
 ```
 
-This produces `Automatic-EML-Saver-1.0.0.xpi` with `manifest.json` at the archive root and prints its SHA-256. For development, inspect `src/` and use the extension debugger in Thunderbird. Run the scheduler and retention tests with Node.js:
+This produces `Automatic-EML-Saver-1.0.1.xpi` with `manifest.json` at the archive root and prints its SHA-256. For development, inspect `src/` and use the extension debugger in Thunderbird. Run the scheduler and retention tests with Node.js:
 
 ```sh
 node tests/scheduler.test.cjs

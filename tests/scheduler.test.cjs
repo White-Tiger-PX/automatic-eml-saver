@@ -11,7 +11,7 @@ const messenger = {
   accounts:{list:async()=>[]},
   alarms:{get:async()=>alarm,clear:async()=>{alarm=null;return true},create:async(name,info)=>{alarm={name,scheduledTime:info.when,periodInMinutes:info.periodInMinutes}},onAlarm:event('alarm')},
   runtime:{getManifest:()=>({version:'test'}),onStartup:event('startup'),onMessage:event('message'),sendMessage:async()=>{},openOptionsPage:async()=>{}},
-  archiveFiles:{getDiagnosticRequest:async()=>''},messages:{onNewMailReceived:event('new')},compose:{onAfterSend:event('sent')},action:{onClicked:event('action')}
+  archiveFiles:{getDiagnosticRequest:async()=>''},messages:{onNewMailReceived:event('new'),onUpdated:event('updated')},compose:{onAfterSend:event('sent')},action:{onClicked:event('action')}
 };
 const context=vm.createContext({messenger,console,Date:fakeDate, setTimeout, clearTimeout});vm.runInContext(code,context);
 const evalJS=js=>vm.runInContext(js,context);
@@ -29,8 +29,8 @@ async function fire(){const a=alarm;alarm=null;now=a.scheduledTime;await callbac
  await callbacks.message({type:'save-settings',settings:{deleteEnabled:false}});assert.equal(alarm,null);
  await callbacks.message({type:'save-settings',settings:{deleteEnabled:true,deleteReadEnabled:false,deleteUnreadEnabled:false}});assert.equal(alarm,null);
  // Due calculation and protection.
- const due=evalJS('due'), blockReason=evalJS('messageBlockReason');const cfg=norm({deleteReadEnabled:true,deleteReadValue:5,deleteReadUnit:'minutes',deleteUnreadEnabled:false});const r={savedAt:now-300000,messageAt:now-600000};
- assert.equal(due(r,cfg,now,true),true);assert.equal(due(r,cfg,now,false),false);assert.equal(due({...r,savedAt:now-299999},cfg,now,true),false);const folder={id:'inbox'}, receipt={headerMessageId:'test'};
+ const due=evalJS('due'), blockReason=evalJS('messageBlockReason');const cfg=norm({deleteReadEnabled:true,deleteReadValue:5,deleteReadUnit:'minutes',deleteUnreadEnabled:false});const r={savedAt:now-600000,messageAt:now-600000,readObservedAt:now-300000};
+ assert.equal(due(r,cfg,now,true),true);assert.equal(due(r,cfg,now,false),false);assert.equal(due({...r,readObservedAt:now-299999},cfg,now,true),false);const folder={id:'inbox'}, receipt={headerMessageId:'test'};
  assert.equal(blockReason({folder,headerMessageId:'test',read:true,flagged:true},folder,receipt,cfg),'starredOrUnknownFlag');
  assert.equal(blockReason({folder,headerMessageId:'test',read:true,flagged:false},folder,receipt,cfg),null);
  console.log('Scheduler, event coalescing, disabled state, normalization, retention and starred protection: passed.');

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Automatic EML Saver",
   "description": "__MSG_description__",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "browser_specific_settings": {
     "gecko": {
       "id": "thunderbird-auto-eml-saver@example.local",

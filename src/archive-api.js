@@ -78,6 +78,18 @@ async function diagnosticRequest() {
 var archiveFiles = class extends ExtensionCommon.ExtensionAPI {
   getAPI(context) {
     return { archiveFiles: {
+      async getConversationReferences(messageIds) {
+        return messageIds.map(messageId => {
+          try {
+            const header = context.extension.messageManager.get(messageId);
+            const count = header?.numReferences;
+            if (!Number.isInteger(count) || count < 0) return null;
+            return Array.from({ length: count }, (_, index) => header.getStringReference(index));
+          } catch (_) {
+            return null;
+          }
+        });
+      },
       async getSystemLocale() {
         try { return Cc["@mozilla.org/intl/ospreferences;1"].getService(Ci.mozIOSPreferences).systemLocale; }
         catch (_) { return Services.locale.appLocaleAsBCP47; }

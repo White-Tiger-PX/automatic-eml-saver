@@ -242,7 +242,7 @@ messenger.runtime.onMessage.addListener(message => {
   }
 });
 
-const policyIds = ["deleteEnabled", "deleteReadEnabled", "deleteReadValue", "deleteReadUnit", "deleteUnreadEnabled", "deleteUnreadValue", "deleteUnreadUnit", "deleteAgeBasis", "deleteProtectFlagged", "deleteCheckMode", "deleteCheckMinutes"];
+const policyIds = ["deleteEnabled", "deleteReadEnabled", "deleteReadValue", "deleteReadUnit", "deleteUnreadEnabled", "deleteUnreadValue", "deleteUnreadUnit", "deleteAgeBasis", "deleteProtectFlagged", "deleteAllowSent", "deleteAllowRepliedThreads", "deleteCheckMode", "deleteCheckMinutes"];
 const policyEls = Object.fromEntries(policyIds.map(id => [id, document.getElementById(id)]));
 const deleteStatus = document.getElementById("deleteStatus");
 const previewDelete = document.getElementById("previewDelete");
@@ -274,6 +274,10 @@ function showDeleteResult(r, dryRun) {
   if (!r) return;
   const prefix = dryRun ? "Preview — nothing was deleted." : `Last check: ${new Date(r.time).toLocaleString()}.`;
   deleteStatus.textContent = `${prefix}\nChecked: ${r.checked} · Eligible: ${r.eligible} · Moved: ${r.moved}\nWaiting for age/status: ${r.pending} · Unverified/protected: ${r.blocked} · Errors: ${r.errors}`;
+  const reasons = r.reasons ?? {};
+  if (reasons.sentProtected || reasons.repliedThreadProtected || reasons.threadCheckUnavailable) {
+    deleteStatus.textContent += `\nSent mail protected: ${reasons.sentProtected ?? 0} · In conversations with replies: ${reasons.repliedThreadProtected ?? 0} · Conversation lookup unavailable: ${reasons.threadCheckUnavailable ?? 0}`;
+  }
 }
 function updateInterval() {
   const manual = policyEls.deleteCheckMode.value === "manual";

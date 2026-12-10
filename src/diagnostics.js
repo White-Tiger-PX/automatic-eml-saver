@@ -13,7 +13,9 @@ async function buildDiagnosticReport(api) {
     deleteUnreadValue: 30,
     deleteUnreadUnit: "days",
     deleteAgeBasis: "saved",
-    deleteProtectFlagged: true
+    deleteProtectFlagged: true,
+    deleteAllowSent: false,
+    deleteAllowRepliedThreads: false
   };
   for (const key of Object.keys(policy)) {
     if (typeof storage.settings?.[key] === typeof policy[key]) policy[key] = storage.settings[key];
@@ -92,7 +94,7 @@ async function buildDiagnosticReport(api) {
           else if (matching.length !== 1) increment("multipleReceiptsForMessageId");
           else {
             const [receipt] = matching;
-            const start = policy.deleteAgeBasis === "message" ? receipt.messageAt : receipt.savedAt;
+            const start = msg.read ? receipt.readObservedAt : (policy.deleteAgeBasis === "message" ? receipt.messageAt : receipt.savedAt);
             if (!Number.isFinite(start) || start <= 0 || !Number.isFinite(receipt.savedAt) || now < receipt.savedAt) {
               increment("invalidDate");
             } else if (now - start < policy.deleteReadValue * (units[policy.deleteReadUnit] ?? units.days)) {

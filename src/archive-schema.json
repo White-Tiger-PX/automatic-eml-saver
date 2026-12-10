@@ -78,6 +78,14 @@
         ]
       },
       {
+        "name": "getConversationReferences",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          { "name": "messageIds", "type": "array", "items": { "type": "integer" } }
+        ]
+      },
+      {
         "name": "getSystemLocale",
         "type": "function",
         "async": true,

@@ -1,4 +1,4 @@
-/* Automatic EML Saver 1.0.0 — сохранение EML и безопасное перемещение в корзину. */
+/* Automatic EML Saver — сохранение EML и безопасное перемещение в корзину. */
 
 const DEFAULT_SETTINGS = {
   autoSaveNew: true,
@@ -24,7 +24,9 @@ const DEFAULT_SETTINGS = {
   deleteUnreadValue: 30,
   deleteUnreadUnit: "days",
   deleteAgeBasis: "saved",
-  deleteProtectFlagged: true
+  deleteProtectFlagged: true,
+  deleteAllowSent: false,
+  deleteAllowRepliedThreads: false
 };
 
 const SETTINGS_KEY = "settings";
@@ -36,6 +38,7 @@ const MAX_ATTACHMENT_NAME = 220;
 
 let operationQueue = Promise.resolve();
 let bulkRunning = false;
+let conversationRevision = 0;
 const accountCache = new Map();
 
 function safeFilename(value, fallback, maxLength = MAX_PATH_PART) {
@@ -90,7 +93,9 @@ function normalizeSettings(raw) {
     deleteUnreadValue: validDelay(s.deleteUnreadValue, 30),
     deleteUnreadUnit: validUnit(s.deleteUnreadUnit),
     deleteAgeBasis: s.deleteAgeBasis === "message" ? "message" : "saved",
-    deleteProtectFlagged: s.deleteProtectFlagged !== false
+    deleteProtectFlagged: s.deleteProtectFlagged !== false,
+    deleteAllowSent: s.deleteAllowSent === true,
+    deleteAllowRepliedThreads: s.deleteAllowRepliedThreads === true
   };
 }
 
@@ -563,6 +568,10 @@ const DELETE_ALARM = "eml-saver-retention";
 const UNIT_MS = { minutes: 60000, hours: 3600000, days: 86400000, weeks: 604800000, months: 2592000000, years: 31536000000 };
 const PROTECTED_FOLDER_TYPES = new Set(["trash", "drafts", "templates", "outbox", "queue"]);
 let sweepQueued = false;
+let readRevision = 0;
+let readObservationFailed = false;
+const readWatcher = messenger.messages.onUpdated;
+const canTrackReads = typeof readWatcher?.addListener === "function";
 
 function validDelay(value, fallback) {
   const number = Number(value);
@@ -603,18 +612,58 @@ async function matchesWithLocalHeaders(raw, receipt) {
       receipt.size > max || raw.size > max) return false;
   return await messenger.archiveFiles.matchesArchivedMessage(receipt.path, receipt.size, receipt.hash, await fileBase64(raw));
 }
-function ageStart(receipt, settings) {
+function readTime(receipt, now) {
+  const value = receipt.readObservedAt;
+  return Number.isSafeInteger(value) && value > 0 && value <= now ? value : null;
+}
+function ageStart(receipt, settings, now, read) {
+  if (read) return canTrackReads && !readObservationFailed ? readTime(receipt, now) : null;
   return settings.deleteAgeBasis === "message" ? receipt.messageAt : receipt.savedAt;
+}
+function updateReadObservation(receipt, read, now, event = false) {
+  const prior = readTime(receipt, now);
+  const next = read ? (event ? now : (prior ?? now)) : null;
+  if (receipt.readObservedAt === next || (!read && receipt.readObservedAt === undefined)) return receipt;
+  return {...receipt, readObservedAt: next};
 }
 function delayFor(settings, read) {
   const prefix = read ? "deleteRead" : "deleteUnread";
   return settings[prefix + "Enabled"] ? settings[prefix + "Value"] * UNIT_MS[settings[prefix + "Unit"]] : Infinity;
 }
 function due(receipt, settings, now, read) {
-  const start = ageStart(receipt, settings);
-  if (!Number.isFinite(start) || start <= 0 || !Number.isFinite(receipt.savedAt) || now < receipt.savedAt) return false;
-  const delay = read === undefined ? Math.min(delayFor(settings, true), delayFor(settings, false)) : delayFor(settings, read);
-  return now - start >= delay;
+  if (!Number.isFinite(receipt.savedAt) || receipt.savedAt <= 0 || now < receipt.savedAt) return false;
+  if (read === undefined) {
+    // An unobserved, archived letter must be queried before the read clock can start.
+    return (canTrackReads && settings.deleteReadEnabled && readTime(receipt, now) === null) ||
+      due(receipt, settings, now, true) || due(receipt, settings, now, false);
+  }
+  const start = ageStart(receipt, settings, now, read);
+  return Number.isFinite(start) && start > 0 && now - start >= delayFor(settings, read);
+}
+if (canTrackReads) {
+  readWatcher.addListener((message, changed) => {
+    if (typeof changed?.read !== "boolean" || !message?.folder?.accountId ||
+        !message.folder.path || !message.headerMessageId) return;
+    // Invalidate any in-flight sweep synchronously, including a read/unread/read burst.
+    readRevision++;
+    const observed = Date.now();
+    const location = receiptLocation(message.folder.accountId, message.folder.path, message.headerMessageId);
+    return enqueueOperation(async () => {
+      const storage = await messenger.storage.local.get(null);
+      const updates = {};
+      for (const [key, r] of Object.entries(storage)) {
+        if (!key.startsWith(RECEIPT_PREFIX) || !r ||
+            receiptLocation(r.accountId, r.folderPath, r.headerMessageId) !== location) continue;
+        const next = updateReadObservation(r, changed.read, observed, true);
+        if (next !== r) updates[key] = next;
+      }
+      if (Object.keys(updates).length) await messenger.storage.local.set(updates);
+    }).catch(error => {
+      // If the reset could not be persisted, do not trust any old clock in this session.
+      readObservationFailed = true;
+      console.error("[EML Saver] Read timestamp could not be recorded:", error);
+    }).finally(() => planSweep(true).catch(console.error));
+  });
 }
 function messageBlockReason(message, folder, receipt, settings) {
   if (!message || message.external || message.headersOnly || typeof message.read !== "boolean") return "incompleteMessage";
@@ -624,7 +673,121 @@ function messageBlockReason(message, folder, receipt, settings) {
   if (settings.deleteProtectFlagged && message.flagged !== false) return "starredOrUnknownFlag";
   return null;
 }
+
+function folderHasUse(folder, ancestors, types) {
+  return ancestors.some(parent => parent.accountId === folder.accountId &&
+    (parent.id === folder.id || (parent.path && folder.path?.startsWith(parent.path + "/"))) &&
+    parent.specialUse?.some(type => types.has(type)));
+}
+
+function outgoingClassifier(folders) {
+  const sent = new Set(["sent"]);
+  const sentFolders = folders.filter(folder => folder.specialUse?.includes("sent"));
+  const identities = new Set();
+  for (const account of accountCache.values()) {
+    for (const identity of account.identities ?? []) {
+      const email = identity.email?.trim().toLowerCase();
+      if (email) identities.add(email);
+    }
+  }
+  return (message, folder) => folderHasUse(folder, sentFolders, sent) ||
+    identities.has(emailFromHeader(message.author));
+}
+
+function conversationId(value) {
+  return String(value ?? "").trim().replace(/^<(.+)>$/, "$1");
+}
+
+function reachableIds(start, neighbours) {
+  const visited = new Set(start);
+  const queue = [...visited];
+  for (let i = 0; i < queue.length; i++) {
+    for (const id of neighbours(queue[i])) {
+      if (visited.has(id)) continue;
+      visited.add(id);
+      queue.push(id);
+    }
+  }
+  return visited;
+}
+
+async function findRepliedThreads(folders, isOutgoing) {
+  const nodes = new Map();
+  const ignored = new Set(["drafts", "templates", "outbox", "queue"]);
+  function node(id) {
+    if (!nodes.has(id)) nodes.set(id, {sent: false, present: false, parents: new Set(), children: new Set()});
+    return nodes.get(id);
+  }
+  async function addPage(batch, folder) {
+    if (!batch.length) return;
+    const referencesByMessage = await messenger.archiveFiles.getConversationReferences(batch.map(message => message.id));
+    if (referencesByMessage.length !== batch.length) throw new Error("Missing message references");
+    for (const [index, message] of batch.entries()) {
+      const references = referencesByMessage[index];
+      if (!Array.isArray(references)) throw new Error("Unavailable message references");
+      const id = conversationId(message.headerMessageId);
+      const entry = node(id);
+      entry.present = true;
+      entry.sent ||= isOutgoing(message, folder);
+      for (const value of references) {
+        const parent = conversationId(value);
+        if (!parent || parent === id) continue;
+        entry.parents.add(parent);
+        node(parent).children.add(id);
+      }
+    }
+  }
+  for (const folder of folders) {
+    if (!folder.accountId || !folder.path || folder.isRoot || folder.path === "/" ||
+        folderHasUse(folder, folders, ignored)) continue;
+    let batch = [];
+    for await (const message of iterateMessageList(messenger.messages.list(folder.id))) {
+      if (message.external || !conversationId(message.headerMessageId)) continue;
+      batch.push(message);
+      if (batch.length < 200) continue;
+      await addPage(batch, folder);
+      batch = [];
+    }
+    await addPage(batch, folder);
+  }
+  // Message IDs, not subjects, define a conversation. Walk both directions so an
+  // incoming original (and branches joined by an unavailable ancestor) survives
+  // even when our sent reply is the newest message in the thread.
+  const visited = new Set();
+  const protectedIds = new Set();
+  for (const [sentId, sent] of nodes) {
+    if (!sent.sent || visited.has(sentId)) continue;
+    const component = reachableIds([sentId], id => {
+      const {parents, children} = nodes.get(id);
+      return [...parents, ...children];
+    });
+    let hasIncoming = false;
+    for (const id of component) {
+      visited.add(id);
+      const entry = nodes.get(id);
+      if (entry.present && !entry.sent) hasIncoming = true;
+    }
+    if (hasIncoming) for (const id of component) protectedIds.add(id);
+  }
+  return protectedIds;
+}
+
+function conversationBlockReason(message, folder, settings, isOutgoing, repliedThreads, revision) {
+  if (!settings.deleteAllowSent && isOutgoing(message, folder)) return "sentProtected";
+  if (settings.deleteAllowRepliedThreads) return null;
+  if (!repliedThreads || revision !== conversationRevision) return "threadCheckUnavailable";
+  return repliedThreads.has(conversationId(message.headerMessageId)) ? "repliedThreadProtected" : null;
+}
+
+function trackConversationChanges(listener) {
+  return (...args) => {
+    conversationRevision++;
+    return listener(...args);
+  };
+}
+
 async function sweepDeletion(dryRun = false, settingsOverride = null) {
+  const sweepReadRevision = readRevision;
   const settings = settingsOverride || await getSettings();
   const result = { checked: 0, eligible: 0, moved: 0, blocked: 0, errors: 0, pending: 0, matchedWithoutLocalHeaders: 0, time: Date.now(), reasons: {} };
   const record = (counter, reason, count = 1) => {
@@ -648,6 +811,13 @@ async function sweepDeletion(dryRun = false, settingsOverride = null) {
     if (!groups.has(folder.id)) groups.set(folder.id, { folder, receipts: [] });
     groups.get(folder.id).receipts.push([key, r]);
   }
+  const isOutgoing = outgoingClassifier(folders);
+  const revision = conversationRevision;
+  let repliedThreads = null;
+  if (groups.size && !settings.deleteAllowRepliedThreads) {
+    try { repliedThreads = await findRepliedThreads(folders, isOutgoing); }
+    catch (error) { console.error("[EML Saver] Conversation lookup failed:", error); }
+  }
   for (const {folder, receipts} of groups.values()) {
     // Только настоящая корзина того же аккаунта, не delete(), которое может
     // удалять без корзины в зависимости от настроек IMAP.
@@ -670,7 +840,8 @@ async function sweepDeletion(dryRun = false, settingsOverride = null) {
         byHeader.get(msg.headerMessageId).push(msg);
       }
     } catch (error) { record("errors", "listMessagesError", receipts.length); continue; }
-    for (const [key, r] of receipts) {
+    for (const [key, originalReceipt] of receipts) {
+      let r = originalReceipt;
       result.checked++;
       let errorStage = "readMessageError";
       try {
@@ -681,8 +852,17 @@ async function sweepDeletion(dryRun = false, settingsOverride = null) {
           continue;
         }
         const msg = await messenger.messages.get(candidates[0].id);
-        const reason = messageBlockReason(msg, folder, r, settings);
+        const reason = messageBlockReason(msg, folder, r, settings) ||
+          conversationBlockReason(msg, folder, settings, isOutgoing, repliedThreads, revision);
         if (reason) { record("blocked", reason); continue; }
+        if (canTrackReads && !dryRun && readRevision === sweepReadRevision) {
+          const next = updateReadObservation(r, msg.read, Date.now());
+          if (next !== r) {
+            await messenger.storage.local.set({[key]: next});
+            r = next;
+          }
+        }
+        if (msg.read && readTime(r, Date.now()) === null) { record("pending", "readTimeNotObserved"); continue; }
         if (!due(r, settings, Date.now(), msg.read)) { record("pending", "waitingForReadStatusOrAge"); continue; }
         if (!await verifiedDownload(r)) { record("blocked", "archiveFileMissingOrChanged"); continue; }
         errorStage = "readOrHashRawError";
@@ -705,6 +885,11 @@ async function sweepDeletion(dryRun = false, settingsOverride = null) {
         const current = await messenger.messages.get(msg.id);
         if (messageBlockReason(current, folder, r, latest) || !due(r, latest, Date.now(), current.read) || !await verifiedDownload(r)) {
           record("blocked", "failedFinalRecheck"); continue;
+        }
+        const finalProtection = conversationBlockReason(current, folder, latest, isOutgoing, repliedThreads, revision);
+        if (finalProtection) { record("blocked", finalProtection); continue; }
+        if (readRevision !== sweepReadRevision || (current.read && readObservationFailed)) {
+          record("pending", "readStatusChangedDuringCheck"); continue;
         }
         result.eligible++;
         errorStage = "moveOrVerifyError";
@@ -797,7 +982,7 @@ messenger.alarms.onAlarm.addListener(alarm => { if (alarm.name === DELETE_ALARM)
 messenger.runtime.onStartup.addListener(() => planSweep(true));
 planSweep(true).catch(console.error);
 
-messenger.messages.onNewMailReceived.addListener((folder, messages) => enqueueOperation(async () => {
+messenger.messages.onNewMailReceived.addListener(trackConversationChanges((folder, messages) => enqueueOperation(async () => {
   const settings = await getSettings();
   if (!settings.autoSaveNew) return;
   const state = await loadState();
@@ -816,10 +1001,10 @@ messenger.messages.onNewMailReceived.addListener((folder, messages) => enqueueOp
     });
   }
   await saveState(state);
-}).finally(() => planSweep(true).catch(console.error)), true);
+}).finally(() => planSweep(true).catch(console.error))), true);
 
 if (messenger.compose?.onAfterSend) {
-  messenger.compose.onAfterSend.addListener((tab, sendInfo) => enqueueOperation(async () => {
+  messenger.compose.onAfterSend.addListener(trackConversationChanges((tab, sendInfo) => enqueueOperation(async () => {
     const settings = await getSettings();
     if (!settings.autoSaveSent || sendInfo?.mode !== "sendNow" || sendInfo?.error) return;
     const state = await loadState();
@@ -838,7 +1023,7 @@ if (messenger.compose?.onAfterSend) {
       });
     }
     await saveState(state);
-  }).finally(() => planSweep(true).catch(console.error)));
+  }).finally(() => planSweep(true).catch(console.error))));
 }
 
 messenger.runtime.onMessage.addListener(async request => {

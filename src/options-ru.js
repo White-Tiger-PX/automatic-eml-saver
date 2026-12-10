@@ -242,7 +242,7 @@ messenger.runtime.onMessage.addListener(message => {
   }
 });
 
-const policyIds = ["deleteEnabled", "deleteReadEnabled", "deleteReadValue", "deleteReadUnit", "deleteUnreadEnabled", "deleteUnreadValue", "deleteUnreadUnit", "deleteAgeBasis", "deleteProtectFlagged", "deleteCheckMode", "deleteCheckMinutes"];
+const policyIds = ["deleteEnabled", "deleteReadEnabled", "deleteReadValue", "deleteReadUnit", "deleteUnreadEnabled", "deleteUnreadValue", "deleteUnreadUnit", "deleteAgeBasis", "deleteProtectFlagged", "deleteAllowSent", "deleteAllowRepliedThreads", "deleteCheckMode", "deleteCheckMinutes"];
 const policyEls = Object.fromEntries(policyIds.map(id => [id, document.getElementById(id)]));
 const deleteStatus = document.getElementById("deleteStatus");
 const previewDelete = document.getElementById("previewDelete");
@@ -274,6 +274,10 @@ function showDeleteResult(r, dryRun) {
   if (!r) return;
   const prefix = dryRun ? "Предпросмотр — ничего не удалено." : `Последняя проверка: ${new Date(r.time).toLocaleString()}.`;
   deleteStatus.textContent = `${prefix}\nПроверено: ${r.checked} · Подходят под правила: ${r.eligible} · Перемещено: ${r.moved}\nОжидают срока/статуса: ${r.pending} · Не подтверждены/защищены: ${r.blocked} · Ошибок: ${r.errors}`;
+  const reasons = r.reasons ?? {};
+  if (reasons.sentProtected || reasons.repliedThreadProtected || reasons.threadCheckUnavailable) {
+    deleteStatus.textContent += `\nЗащищено отправленных: ${reasons.sentProtected ?? 0} · В переписках с ответом: ${reasons.repliedThreadProtected ?? 0} · Связь писем не проверена: ${reasons.threadCheckUnavailable ?? 0}`;
+  }
 }
 function updateInterval() {
   const manual = policyEls.deleteCheckMode.value === "manual";
