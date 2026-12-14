@@ -38,6 +38,7 @@ async function load() {
   document.getElementById("language").value = s.language || "auto";
   await refreshStandardFolder();
   try { const last = await messenger.runtime.sendMessage({type:"delete-status"}); if(last) showDeleteResult(last,false); } catch (_) {}
+  try { showReceiptRecovery(await messenger.runtime.sendMessage({type:"receipt-recovery-status"})); } catch (_) {}
 }
 
 async function saveSettings(showStatus = true) {
@@ -233,6 +234,8 @@ messenger.runtime.onMessage.addListener(message => {
     setStatus(`${message.operation === "prepare" ? "Preparing messages" : "Bulk export"}\nProcessed: ${message.total}\nMessages saved: ${message.saved}\nDuplicates: ${message.skipped}\nMessage errors: ${message.errors}\nAttachments saved: ${message.attachmentsSaved}\nAttachment errors: ${message.attachmentErrors}${message.path ? `\nLast file: ${message.path}` : ""}`);
   } else if (message.type === "bulk-done") {
     setStatus(`Done. Messages processed: ${message.total}, saved ${message.saved}, duplicates ${message.skipped}, errors ${message.errors}. Attachments: ${message.attachmentsSaved}, errors ${message.attachmentErrors}.`);
+  } else if (message.type === "receipt-recovery-done") {
+    showReceiptRecovery(message.result);
   } else if (message.type === "delete-done") {
     showDeleteResult(message.result, false);
   } else if (message.type === "new-mail") {
@@ -269,6 +272,9 @@ function collectPolicy() {
     data[id] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
   }
   return data;
+}
+function showReceiptRecovery(r) {
+  if (r) document.getElementById("receiptRecoveryStatus").textContent = `Missed inbox exports: checked ${r.attempted} · saved and verified ${r.verified} · unresolved ${r.unresolved} · errors ${r.errors} · ${new Date(r.time).toLocaleString()}`;
 }
 function showDeleteResult(r, dryRun) {
   if (!r) return;

@@ -166,7 +166,7 @@
 <label class="check"><input id="deleteProtectFlagged" type="checkbox"/><span><strong>Protect starred messages</strong><small>Drafts, templates, outbox and Trash (including subfolders) are always excluded.</small></span></label>
 <div class="example-box"><strong>How it works</strong><p>For example, read messages after 5 minutes, unread after 30 days. Each check uses the current read status. For read messages, the timer starts at the observed read event or, if that time is unknown, the first cleanup check that sees the message as read.</p><p>The extension checks the completed export record, file size and SHA-256 on disk, and whether the archived content matches the original. Local Thunderbird status headers may differ. If the copy cannot be verified, the message has changed or moved, or Trash is unavailable, the message stays in place. Trash cleanup depends on mail settings.</p><p>Older development builds recorded only hashes. To prepare older messages, use the button below; this may create extra EML files. Disable automatic deletion before preparing.</p></div>
 <div class="actions"><button class="secondary" id="previewDelete" type="button">Preview without deleting</button><button class="secondary" id="prepareDelete" type="button">Prepare previously saved messages</button></div>
-<div class="status" id="deleteStatus" role="status">Automatic deletion: loading settings…</div>
+<div class="status" id="deleteStatus" role="status">Automatic deletion: loading settings…</div><div id="receiptRecoveryStatus" role="status"></div>
 </section>
 <section class="card">
 <h2>Bulk export</h2>

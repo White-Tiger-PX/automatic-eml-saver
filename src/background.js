@@ -411,7 +411,8 @@ async function saveAttachments(message, folder, settings, date) {
   return { saved, errors };
 }
 
-async function saveRawMessage(message, folder, state, settings, counters, eventDate = null, preparedReceipts = null) {
+async function saveRawMessage(message, folder, state, settings, counters, eventDate = null, preparedReceipts = null, recovered = false) {
+  const recoveryReadRevision = recovered ? readRevision : null;
   if (message?.headersOnly || message?.external) { counters.errors++; return { error: true }; }
   let raw;
   try {
@@ -477,6 +478,10 @@ async function saveRawMessage(message, folder, state, settings, counters, eventD
       downloadId: item.id, path: item.filename, size: raw.size };
     try {
       if (!preparedReceipts || await verifiedDownload(receipt)) {
+        if (recovered) { receipt.recovered = true; receipt.savedAt = Date.now(); }
+        if (recovered && canTrackReads && readRevision === recoveryReadRevision && message.read === true) {
+          receipt.readObservedAt = Date.now();
+        }
         await messenger.storage.local.set({ [key]: receipt });
         if (preparedReceipts) {
           counters.verifiedNew++;
@@ -618,7 +623,7 @@ function readTime(receipt, now) {
 }
 function ageStart(receipt, settings, now, read) {
   if (read) return canTrackReads && !readObservationFailed ? readTime(receipt, now) : null;
-  return settings.deleteAgeBasis === "message" ? receipt.messageAt : receipt.savedAt;
+  return settings.deleteAgeBasis === "message" && !receipt.recovered ? receipt.messageAt : receipt.savedAt;
 }
 function updateReadObservation(receipt, read, now, event = false) {
   const prior = readTime(receipt, now);
@@ -964,6 +969,97 @@ function planSweep(urgent = false) {
   schedulerQueue = task.catch(console.error);
   return task;
 }
+// Recover missed read mail without rescanning old archives or moving anything.
+const RECEIPT_RECOVERY_STATUS = "lastReceiptRecoveryStatus";
+const RECEIPT_RECOVERY_ALARM = "eml-saver-export-recovery";
+let recoveryQueued = false;
+let recoveryPlan = Promise.resolve();
+const RECOVERY_RETRY_MS = 6 * UNIT_MS.hours;
+const recoveryFailedUntil = new Map();
+
+async function recoverMissingInboxReceipts(settings, now = Date.now()) {
+  if (!settings.autoSaveNew) return null;
+  const counters = { total: 0, saved: 0, skipped: 0, errors: 0, attachmentsSaved: 0, attachmentErrors: 0,
+    verifiedExisting: 0, verifiedNew: 0 };
+  const folders = await getAllFolders();
+  const inboxes = folders.filter(f => f.specialUse?.includes("inbox") && eligibleFolder(f, folders));
+  if (!inboxes.length) return null;
+  const receipts = new Map();
+  for (const [k,r] of Object.entries(await messenger.storage.local.get(null))) {
+    if (k.startsWith(RECEIPT_PREFIX) && r) indexReceipt(receipts,r);
+  }
+  for (const [key, until] of recoveryFailedUntil) {
+    if (until <= now) recoveryFailedUntil.delete(key);
+  }
+  const state = await loadState();
+  let page;
+  try {
+    page = await messenger.messages.query({folderId: inboxes.map(f => f.id)});
+    const byId = new Map(inboxes.map(f => [f.id,f]));
+    pages: while (page) {
+      for (const message of page.messages ?? []) {
+        if (counters.total >= 16) break pages;
+        const folder = byId.get(message.folder?.id);
+        if (!folder || message.external || message.headersOnly || !message.headerMessageId) continue;
+        const location = receiptLocation(folder.accountId, folder.path, message.headerMessageId);
+        if (receipts.has(location) || recoveryFailedUntil.has(location)) continue;
+        const latest = await getSettings();
+        if (!latest.autoSaveNew) break pages;
+        counters.total++;
+        const before = counters.verifiedNew;
+        try {
+          // Bypass a hash-only hit. It does not show where a verified file lives.
+          await saveRawMessage({...message, folder}, folder, state, latest, counters, null, receipts, true);
+          if (counters.verifiedNew === before) recoveryFailedUntil.set(location, now + RECOVERY_RETRY_MS);
+        } catch (error) {
+          counters.errors++;
+          recoveryFailedUntil.set(location, now + RECOVERY_RETRY_MS);
+          console.error("[EML Saver] Inbox export retry failed:", error);
+        }
+      }
+      if (!page.id) { page = null; break; }
+      page = await messenger.messages.continueList(page.id);
+    }
+  } catch (error) {
+    counters.errors++;
+    console.error("[EML Saver] Inbox export retry scan failed:", error);
+  } finally {
+    if (page?.id && messenger.messages.abortList) {
+      try { await messenger.messages.abortList(page.id); } catch (_) {}
+    }
+  }
+  if (counters.total) await saveState(state);
+  const result = { time:Date.now(), attempted:counters.total, verified:counters.verifiedNew,
+    unresolved:counters.total-counters.verifiedNew, errors:counters.errors+counters.attachmentErrors };
+  if (result.attempted || result.errors) {
+    await messenger.storage.local.set({[RECEIPT_RECOVERY_STATUS]:result});
+    await reportStatus("receipt-recovery-done",{result});
+  }
+  return result;
+}
+
+function planReceiptRecovery() {
+  const task = recoveryPlan.then(async () => {
+    const settings = await getSettings();
+    const old = await messenger.alarms.get(RECEIPT_RECOVERY_ALARM);
+    if (!settings.autoSaveNew) {
+      if (old) await messenger.alarms.clear(RECEIPT_RECOVERY_ALARM);
+    } else if (!old) {
+      await messenger.alarms.create(RECEIPT_RECOVERY_ALARM, {delayInMinutes: 1, periodInMinutes: 60});
+    }
+  });
+  recoveryPlan = task.catch(error => console.error("[EML Saver] Inbox recovery scheduler:", error));
+  return task;
+}
+
+function scheduleReceiptRecovery() {
+  if (recoveryQueued) return;
+  recoveryQueued = true;
+  return startupDiagnostic.then(() => enqueueOperation(async () => recoverMissingInboxReceipts(await getSettings())))
+    .catch(error => console.error("[EML Saver] Inbox recovery:", error))
+    .finally(() => { recoveryQueued = false; });
+}
+
 function scheduleSweep() {
   if (sweepQueued) return;
   sweepQueued = true;
@@ -978,9 +1074,13 @@ function scheduleSweep() {
     return planSweep();
   });
 }
-messenger.alarms.onAlarm.addListener(alarm => { if (alarm.name === DELETE_ALARM) return scheduleSweep(); });
-messenger.runtime.onStartup.addListener(() => planSweep(true));
+messenger.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === DELETE_ALARM) return scheduleSweep();
+  if (alarm.name === RECEIPT_RECOVERY_ALARM) return scheduleReceiptRecovery();
+});
+messenger.runtime.onStartup.addListener(() => Promise.all([planSweep(true),planReceiptRecovery()]));
 planSweep(true).catch(console.error);
+planReceiptRecovery().catch(console.error);
 
 messenger.messages.onNewMailReceived.addListener(trackConversationChanges((folder, messages) => enqueueOperation(async () => {
   const settings = await getSettings();
@@ -1032,12 +1132,14 @@ messenger.runtime.onMessage.addListener(async request => {
   if (request.type === "save-settings") {
     const settings = await saveSettings(request.settings);
     if (Object.keys(request.settings || {}).some(key => key.startsWith("delete"))) await planSweep(true);
+    if (Object.hasOwn(request.settings || {}, "autoSaveNew")) await planReceiptRecovery();
     return { settings };
   }
   if (request.type === "preview-delete") {
     const settings = normalizeSettings({ ...(await getSettings()), ...request.settings });
     return await enqueueOperation(() => sweepDeletion(true, settings));
   }
+  if (request.type === "receipt-recovery-status") return (await messenger.storage.local.get({[RECEIPT_RECOVERY_STATUS]:null}))[RECEIPT_RECOVERY_STATUS];
   if (request.type === "delete-status") return (await messenger.storage.local.get({ [DELETE_STATUS]: null }))[DELETE_STATUS];
   if (request.type === "save-all-current" || request.type === "prepare-delete") {
     if (bulkRunning) return { ok: false, error: "Operation already running." };

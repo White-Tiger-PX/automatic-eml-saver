@@ -24,6 +24,10 @@ Automatic EML Saver exports email to ordinary `.eml` files, including the origin
 | Retention | Independent read/unread rules and verified EML copies before moving to Trash. |
 | Languages | English and Russian; automatic system-language detection and manual override. |
 
+## What's new in 1.0.2
+
+Automatic incoming export now also checks Inbox folders at startup (after about a minute) and hourly, even with automatic deletion disabled. Messages that appeared after delayed synchronization no longer need a new-mail event to be archived. The catch-up saves and verifies up to 16 previously unconfirmed messages per pass, without moving them. For recovered mail, any applicable retention clock cannot begin before the newly verified export.
+
 ## What's new in 1.0.1
 
 - Read-message retention now starts when the message is observed as read, not when it was archived. Marking it unread resets that clock.
@@ -32,7 +36,7 @@ Automatic EML Saver exports email to ordinary `.eml` files, including the origin
 
 ## Installation
 
-1. Download `Automatic-EML-Saver-1.0.1.xpi` from [Releases](https://github.com/White-Tiger-PX/automatic-eml-saver/releases/latest).
+1. Download `Automatic-EML-Saver-1.0.2.xpi` from [Releases](https://github.com/White-Tiger-PX/automatic-eml-saver/releases/latest).
 2. In Thunderbird open **Tools → Add-ons and Themes** (or the main menu → Add-ons and Themes).
 3. Click the gear icon, choose **Install Add-on From File**, and select the XPI.
 4. Review the permission prompt. This build uses a privileged Experiment API, so Thunderbird can request full access to Thunderbird and the computer. Install only if you trust the source.
@@ -152,11 +156,12 @@ No package manager, external libraries or network access are required. With Pyth
 python build.py
 ```
 
-This produces `Automatic-EML-Saver-1.0.1.xpi` with `manifest.json` at the archive root and prints its SHA-256. For development, inspect `src/` and use the extension debugger in Thunderbird. Run the scheduler and retention tests with Node.js:
+This produces `Automatic-EML-Saver-1.0.2.xpi` with `manifest.json` at the archive root and prints its SHA-256. For development, inspect `src/` and use the extension debugger in Thunderbird. Run the scheduler and retention tests with Node.js:
 
 ```sh
 node tests/scheduler.test.cjs
 node tests/retention.test.cjs
+node tests/recovery.test.cjs
 ```
 
 The tests do not connect to a real mailbox. Test the public build in a disposable Thunderbird profile before using retention on important mail.

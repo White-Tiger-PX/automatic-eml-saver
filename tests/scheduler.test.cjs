@@ -9,7 +9,7 @@ const fakeDate = class extends Date { static now(){return now;} };
 const messenger = {
   storage:{local:{get:async k=>k===null?{...store}:typeof k==='string'?{[k]:store[k]}:{...k,...store},set:async o=>Object.assign(store,o),remove:async k=>delete store[k]}},
   accounts:{list:async()=>[]},
-  alarms:{get:async()=>alarm,clear:async()=>{alarm=null;return true},create:async(name,info)=>{alarm={name,scheduledTime:info.when,periodInMinutes:info.periodInMinutes}},onAlarm:event('alarm')},
+  alarms:{get:async n=>n==='eml-saver-retention'?alarm:null,clear:async n=>{if(n==='eml-saver-retention')alarm=null;return true},create:async(name,info)=>{if(name==='eml-saver-retention')alarm={name,scheduledTime:info.when,periodInMinutes:info.periodInMinutes}},onAlarm:event('alarm')},
   runtime:{getManifest:()=>({version:'test'}),onStartup:event('startup'),onMessage:event('message'),sendMessage:async()=>{},openOptionsPage:async()=>{}},
   archiveFiles:{getDiagnosticRequest:async()=>''},messages:{onNewMailReceived:event('new'),onUpdated:event('updated')},compose:{onAfterSend:event('sent')},action:{onClicked:event('action')}
 };

@@ -38,6 +38,7 @@ async function load() {
   document.getElementById("language").value = s.language || "auto";
   await refreshStandardFolder();
   try { const last = await messenger.runtime.sendMessage({type:"delete-status"}); if(last) showDeleteResult(last,false); } catch (_) {}
+  try { showReceiptRecovery(await messenger.runtime.sendMessage({type:"receipt-recovery-status"})); } catch (_) {}
 }
 
 async function saveSettings(showStatus = true) {
@@ -233,6 +234,8 @@ messenger.runtime.onMessage.addListener(message => {
     setStatus(`${message.operation === "prepare" ? "Подготовка писем" : "Массовое сохранение"}\nОбработано: ${message.total}\nСохранено писем: ${message.saved}\nДубликатов: ${message.skipped}\nОшибок писем: ${message.errors}\nСохранено вложений: ${message.attachmentsSaved}\nОшибок вложений: ${message.attachmentErrors}${message.path ? `\nПоследний файл: ${message.path}` : ""}`);
   } else if (message.type === "bulk-done") {
     setStatus(`Готово. Писем: обработано ${message.total}, сохранено ${message.saved}, дубликатов ${message.skipped}, ошибок ${message.errors}. Вложений: ${message.attachmentsSaved}, ошибок ${message.attachmentErrors}.`);
+  } else if (message.type === "receipt-recovery-done") {
+    showReceiptRecovery(message.result);
   } else if (message.type === "delete-done") {
     showDeleteResult(message.result, false);
   } else if (message.type === "new-mail") {
@@ -269,6 +272,9 @@ function collectPolicy() {
     data[id] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
   }
   return data;
+}
+function showReceiptRecovery(r) {
+  if (r) document.getElementById("receiptRecoveryStatus").textContent = `Досохранение пропущенных писем: проверено ${r.attempted} · сохранено и проверено ${r.verified} · пока без копии ${r.unresolved} · ошибок ${r.errors} · ${new Date(r.time).toLocaleString()}`;
 }
 function showDeleteResult(r, dryRun) {
   if (!r) return;
